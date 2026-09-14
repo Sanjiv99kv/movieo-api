@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: movieo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: movieo
+      POSTGRES_PASSWORD: movieo
+      POSTGRES_DB: movieo
+    ports:
+      - "5435:5432"
+    volumes:
+      - movieo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U movieo -d movieo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: movieo-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - movieo-redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # A local SMTP sink, so MAIL_ENABLED=true is testable without mailing anyone.
+  # Catches every message and shows it at http://localhost:8025 — HTML part,
+  # text part, headers and all.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: movieo-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # web UI
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+  movieo-pgdata:
+  movieo-redisdata:
